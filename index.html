@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RutaLex — Trazabilidad de expedientes</title>
+<style>
+:root{--bg:#0b1020;--panel:#131a30;--panel2:#18213c;--text:#f4f6ff;--muted:#aab4d4;--line:#2a3560;--accent:#7c5cff;--accent2:#ff7a45;--ok:#2ecc71;--warn:#f5b041;--bad:#ff5c6c;--radius:18px}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#2b1b5e 0,transparent 60%),radial-gradient(800px 400px at 0 0,#12365e 0,transparent 55%),var(--bg);color:var(--text)}
+a{color:#b9a7ff}button,input,select,textarea{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:24px}
+header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:18px}
+.logo{font-size:42px;font-weight:900;letter-spacing:-.04em}.logo span{background:linear-gradient(90deg,#6ea8ff,#a06bff,#ff7a45);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{color:var(--muted);max-width:680px;line-height:1.45;margin-top:6px}
+.toggle{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.toggle button{border:0;background:transparent;color:var(--muted);padding:10px 16px;border-radius:999px;cursor:pointer;font-weight:700}
+.toggle button.active{background:linear-gradient(90deg,var(--accent),#9b4dff);color:white}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.stat b{font-size:34px;display:block}.stat span{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+input,select,textarea{width:100%;background:#0e1530;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px}
+.toolbar input{flex:2;min-width:220px}.toolbar select{flex:1;min-width:180px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;background:linear-gradient(90deg,var(--accent),var(--accent2));color:white}
+.btn.secondary{background:#222c52;color:var(--text);border:1px solid var(--line)}
+.list{display:grid;gap:10px}
+.item{border:1px solid var(--line);background:#101832;border-radius:16px;padding:14px;cursor:pointer;text-align:left;color:var(--text);width:100%}
+.item:hover{border-color:#4a5aa8}.item.selected{outline:2px solid var(--accent)}
+.itemtop{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.num{font-weight:900;font-size:18px}.muted{color:var(--muted);font-size:14px;line-height:1.4}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:800;background:#222c52}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}
+.detail h2{margin:0 0 6px;font-size:28px}.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.kv div{background:#0e1530;border:1px solid var(--line);border-radius:14px;padding:12px}.kv span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.kv b{display:block;margin-top:4px}
+.timeline{border-left:2px solid var(--line);margin:14px 0 0 8px;padding-left:18px;display:grid;gap:14px}
+.event{position:relative}.event:before{content:"";position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+form{display:grid;gap:10px}label{font-size:13px;color:var(--muted);font-weight:700}
+.notice{border:1px solid #6b5518;background:#2a2110;color:#ffe1a8;border-radius:14px;padding:12px;line-height:1.45}
+.qr{width:92px;height:92px;background:white;border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.qr i{background:#111;border-radius:1px}.qr i.off{background:white}
+.flex{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.aiout{background:#0e1530;border:1px dashed #4a5aa8;border-radius:14px;padding:14px;line-height:1.5;white-space:pre-wrap}
+footer{color:var(--muted);text-align:center;padding:28px 0 10px}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.logo{font-size:34px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <div class="logo">Ruta<span>Lex</span></div>
+    <div class="tag">Ningún expediente físico perdido dentro del tribunal. Ubicación, custodia, historial y siguiente paso en segundos. QR hoy, RFID mañana.<br><em>“Justicia pronta, completa e imparcial” — Artículo 17 constitucional.</em></div>
+  </div>
+  <div class="toggle" aria-label="Cambiar vista">
+    <button id="viewTribunal" class="active">Vista Tribunal</button>
+    <button id="viewAbogado">Vista Abogado</button>
+  </div>
+</header>
+
+<section class="stats">
+  <div class="card stat"><b id="stTotal">0</b><span>Expedientes registrados</span></div>
+  <div class="card stat"><b id="stAlerts">0</b><span>Alertas de estancamiento</span></div>
+  <div class="card stat"><b id="stFirma">0</b><span>En firma / lista</span></div>
+  <div class="card stat"><b id="stNotif">0</b><span>En notificación</span></div>
+</section>
+
+<div id="lawyerNotice" class="notice" style="display:none;margin-bottom:16px">
+  Vista informativa para el abogado. No sustituye la lista de acuerdos oficial ni la notificación formal. No se muestra ubicación física, responsable interno ni notas del tribunal.
+</div>
+
+<main class="grid">
+  <section class="card">
+    <div class="toolbar">
+      <input id="search" placeholder="Buscar por expediente, parte, tomo o código RLX...">
+      <select id="filter">
+        <option value="">Todos los estados</option>
+      </select>
+      <button class="btn secondary" id="reset">Reiniciar demo</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section style="display:grid;gap:16px">
+    <article class="card detail" id="detail"></article>
+
+    <article class="card" id="movementCard">
+      <h3 style="margin-top:0">Registrar movimiento</h3>
+      <form id="moveForm">
+        <label>Nueva ubicación / área
+          <select id="moveArea"></select>
+        </label>
+        <label>Nuevo responsable
+          <input id="moveResp" placeholder="Ej. Actuaría — Mesa 2" required>
+        </label>
+        <label>Estado operativo
+          <select id="moveStatus"></select>
+        </label>
+        <label>Motivo / siguiente paso
+          <input id="moveNote" placeholder="Ej. Notificación personal del auto" required>
+        </label>
+        <button class="btn">Guardar movimiento</button>
+      </form>
+    </article>
+
+    <article class="card" id="aiCard">
+      <h3 style="margin-top:0">Asistente de siguiente paso</h3>
+      <p class="muted">Pega la nota del último auto. La IA propone estado, área y siguiente paso; la persona confirma antes de guardar. En producción: cascada de modelos gratuitos por OpenRouter, con respaldo por reglas.</p>
+      <form id="aiForm">
+        <textarea id="aiText" rows="4" placeholder="Ej. Se ordena notificar personalmente a la parte actora el auto que admite la demanda..."></textarea>
+        <button class="btn">Analizar con IA</button>
+      </form>
+      <div id="aiOut" class="aiout" style="display:none;margin-top:12px"></div>
+    </article>
+
+    <article class="card" id="newCard">
+      <h3 style="margin-top:0">Registrar expediente</h3>
+      <form id="newForm">
+        <label>Número de expediente <input id="newNum" placeholder="Ej. 512/2026" required></label>
+        <label>Referencia / partes <input id="newRef" placeholder="Ej. Parte actora A vs. Autoridad B" required></label>
+        <label>Tomo <input id="newTomo" placeholder="Ej. Tomo I" value="Tomo I"></label>
+        <button class="btn secondary">Agregar a inventario</button>
+      </form>
+    </article>
+  </section>
+</main>
+<footer>RutaLex MVP · Datos ficticios de demostración · Menos tiempo buscando, más tiempo resolviendo.</footer>
+</div>
+
+<script>
+const AREAS=["Secretaría de Acuerdos","Secretaría de Proyectos","Firma","Lista de Acuerdos","Actuaría","Audiencias","Presidencia / Ponencia","Archivo","En búsqueda"];
+const STATUSES=["En integración","Con secretario de acuerdos","Con secretario de proyectos","En firma","Publicado en lista","Con actuario","En audiencia","En presidencia / ponencia","Prestado","En archivo","En búsqueda"];
+const PUBLIC={
+ "En integración":"En trámite","Con secretario de acuerdos":"En trámite","Con secretario de proyectos":"En estudio",
+ "En firma":"En firma","Publicado en lista":"Publicado en lista","Con actuario":"Notificación personal en curso",
+ "En audiencia":"Audiencia o diligencia programada","En presidencia / ponencia":"En trámite interno","Prestado":"En trámite interno",
+ "En archivo":"En archivo","En búsqueda":"En revisión interna"};
+const day=86400000, now=Date.now();
+const seed=[
+ {id:"RLX-001",num:"512/2026",ref:"Parte actora A vs. Autoridad B",tomo:"Tomo I",materia:"Administrativa",area:"Firma",resp:"Firma — Ponencia 1",status:"En firma",last:now-4*day,next:"Firmar auto y publicar en lista",history:[["Ingreso a inventario","Secretaría de Acuerdos",now-9*day,"Se registró carátula y código QR"],["Turnado a firma","Firma — Ponencia 1",now-4*day,"Auto listo para firma; salió en lista, pendiente de firma"]]},
+ {id:"RLX-002",num:"498/2026",ref:"Empresa C vs. Autoridad D",tomo:"Tomo II",materia:"Administrativa",area:"Actuaría",resp:"Actuaría — Mesa 2",status:"Con actuario",last:now-1*day,next:"Notificación personal",history:[["Publicado en lista","Lista de Acuerdos",now-2*day,"Acuerdo publicado"],["Turnado a actuaría","Actuaría — Mesa 2",now-1*day,"Notificación personal ordenada"]]},
+ {id:"RLX-003",num:"477/2026",ref:"Persona E vs. Autoridad F",tomo:"Tomo I",materia:"Administrativa",area:"Presidencia / Ponencia",resp:"Presidencia",status:"Prestado",last:now-6*day,next:"Devolver a Secretaría de Acuerdos",history:[["Préstamo interno","Presidencia",now-6*day,"Se pidió para revisión; sin fecha de regreso"]]},
+ {id:"RLX-004",num:"461/2026",ref:"Parte actora G vs. Autoridad H",tomo:"Tomo III",materia:"Administrativa",area:"Secretaría de Proyectos",resp:"Proyectos — Mesa 1",status:"Con secretario de proyectos",last:now-8*day,next:"Proyecto de resolución",history:[["Turnado a proyecto","Proyectos — Mesa 1",now-8*day,"Estudio de fondo"]]},
+ {id:"RLX-005",num:"455/2026",ref:"Parte actora I vs. Autoridad J",tomo:"Tomo I",materia:"Administrativa",area:"En búsqueda",resp:"Archivo / Búsqueda",status:"En búsqueda",last:now-3*day,next:"Localizar tomo por código",history:[["Alerta de ubicación","Archivo / Búsqueda",now-3*day,"No se localizó en anaquel esperado"]]},
+ {id:"RLX-006",num:"520/2026",ref:"Parte actora K vs. Autoridad L",tomo:"Tomo I",materia:"Administrativa",area:"Audiencias",resp:"Sala de Audiencias 1",status:"En audiencia",last:now-0.2*day,next:"Desahogo de prueba testimonial",history:[["Audiencia programada","Sala de Audiencias 1",now-0.2*day,"Preparar expediente para audiencia"]]},
+ {id:"RLX-007",num:"530/2026",ref:"Parte actora M vs. Autoridad N",tomo:"Tomo I",materia:"Administrativa",area:"Lista de Acuerdos",resp:"Lista de Acuerdos",status:"Publicado en lista",last:now-0.5*day,next:"Esperar plazo / notificación según auto",history:[["Publicado en lista","Lista de Acuerdos",now-0.5*day,"Acuerdo publicado en lista"]]},
+ {id:"RLX-008",num:"535/2026",ref:"Parte actora O vs. Autoridad P",tomo:"Tomo I",materia:"Administrativa",area:"Secretaría de Acuerdos",resp:"Acuerdos — Mesa 3",status:"Con secretario de acuerdos",last:now-0.1*day,next:"Acordar promoción",history:[["Promoción recibida","Acuerdos — Mesa 3",now-0.1*day,"Integrar promoción al expediente"]]}
+];
+let data=JSON.parse(localStorage.getItem("rutalex-v1")||"null")||structuredClone(seed);
+let selected=data[0].id, view="tribunal";
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("rutalex-v1",JSON.stringify(data))}
+function days(e){return Math.max(0,Math.floor((Date.now()-e.last)/day))}
+function level(e){const d=days(e); if(e.status==="En búsqueda"||d>=6)return"bad"; if(d>=3)return"warn"; return"ok"}
+function fmt(ts){return new Date(ts).toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"numeric"})}
+function qr(seedText){let h=0;for(const c of seedText)h=(h*31+c.charCodeAt(0))>>>0;let s="";for(let i=0;i<49;i++){h=(h*1103515245+12345)>>>0;s+=`<i class="${(h>>8)%2?'':'off'}"></i>`}return `<div class="qr" aria-label="Código QR de demostración">${s}</div>`}
+function fillSelects(){
+ $("filter").innerHTML='<option value="">Todos los estados</option>'+STATUSES.map(s=>`<option>${s}</option>`).join("");
+ $("moveArea").innerHTML=AREAS.map(s=>`<option>${s}</option>`).join("");
+ $("moveStatus").innerHTML=STATUSES.map(s=>`<option>${s}</option>`).join("");
+}
+function render(){
+ const q=$("search").value.toLowerCase(), f=$("filter").value;
+ const filtered=data.filter(e=>(!f||e.status===f)&&JSON.stringify(e).toLowerCase().includes(q));
+ $("stTotal").textContent=data.length;
+ $("stAlerts").textContent=data.filter(e=>level(e)!=="ok").length;
+ $("stFirma").textContent=data.filter(e=>["En firma","Publicado en lista"].includes(e.status)).length;
+ $("stNotif").textContent=data.filter(e=>e.status==="Con actuario").length;
+ $("list").innerHTML=filtered.length?filtered.map(e=>`
+  <button class="item ${e.id===selected?'selected':''}" onclick="selectExp('${e.id}')">
+   <div class="itemtop"><span class="num">${e.num}</span><span class="pill"><i class="dot ${level(e)}"></i>${view==="abogado"?PUBLIC[e.status]:e.status}</span></div>
+   <div class="muted">${e.ref} · ${e.tomo} · ${e.id}</div>
+   <div class="muted">${view==="abogado"?"Último hito: "+fmt(e.last):"Ubicación: <b>"+e.area+"</b> · "+e.resp+" · "+days(e)+" día(s) en este estado"}</div>
+  </button>`).join(""):'<p class="muted">Sin resultados. Prueba otro número o código.</p>';
+ const e=data.find(x=>x.id===selected)||filtered[0]||data[0]; if(!e)return; selected=e.id;
+ if(view==="abogado"){
+  $("detail").innerHTML=`<h2>Expediente ${e.num}</h2><div class="muted">${e.ref}</div>
+   <div class="kv"><div><span>Etapa visible</span><b>${PUBLIC[e.status]}</b></div><div><span>Último hito público</span><b>${fmt(e.last)}</b></div>
+   <div><span>Siguiente paso general</span><b>${e.next}</b></div><div><span>Código de seguimiento</span><b>${e.id}</b></div></div>
+   <h3>Historial público</h3><div class="timeline">${e.history.slice().reverse().map(h=>`<div class="event"><b>${h[0]}</b><div class="muted">${fmt(h[2])}</div></div>`).join("")}</div>`;
+ }else{
+  $("detail").innerHTML=`<div class="flex">${qr(e.id)}<div><h2>Expediente ${e.num}</h2><div class="muted">${e.ref} · ${e.tomo} · ${e.materia}</div><div class="muted">Código de inventario: <b>${e.id}</b> · QR listo para carátula</div></div></div>
+   <div class="kv"><div><span>Ubicación actual</span><b>${e.area}</b></div><div><span>Responsable</span><b>${e.resp}</b></div>
+   <div><span>Estado operativo</span><b>${e.status}</b></div><div><span>Tiempo en estado</span><b>${days(e)} día(s) · desde ${fmt(e.last)}</b></div>
+   <div><span>Siguiente paso</span><b>${e.next}</b></div><div><span>Alerta</span><b>${level(e)==="bad"?"Roja: atender hoy":level(e)==="warn"?"Amarilla: revisar":"Verde: en tiempo"}</b></div></div>
+   <h3>Historial de custodia</h3><div class="timeline">${e.history.slice().reverse().map(h=>`<div class="event"><b>${h[0]}</b><div class="muted">${h[1]} · ${fmt(h[2])}<br>${h[3]}</div></div>`).join("")}</div>`;
+ }
+ $("lawyerNotice").style.display=view==="abogado"?"block":"none";
+ ["movementCard","aiCard","newCard"].forEach(id=>$(id).style.display=view==="abogado"?"none":"block");
+ $("viewTribunal").classList.toggle("active",view==="tribunal");
+ $("viewAbogado").classList.toggle("active",view==="abogado");
+}
+function selectExp(id){selected=id;render()}
+$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
+$("viewTribunal").onclick=()=>{view="tribunal";render()};
+$("viewAbogado").onclick=()=>{view="abogado";render()};
+$("reset").onclick=()=>{data=structuredClone(seed);selected=data[0].id;save();render()};
+$("moveForm").addEventListener("submit",ev=>{ev.preventDefault();const e=data.find(x=>x.id===selected);
+ e.area=$("moveArea").value;e.resp=$("moveResp").value.trim();e.status=$("moveStatus").value;e.next=$("moveNote").value.trim();e.last=Date.now();
+ e.history.push(["Movimiento registrado",e.resp,e.last,e.next+" · Área: "+e.area]);save();ev.target.reset();render();alert("Movimiento guardado. El historial de custodia se actualizó.");});
+$("newForm").addEventListener("submit",ev=>{ev.preventDefault();const n=data.length+1;
+ const e={id:"RLX-"+String(n).padStart(3,"0"),num:$("newNum").value.trim(),ref:$("newRef").value.trim(),tomo:$("newTomo").value.trim()||"Tomo I",materia:"Administrativa",area:"Secretaría de Acuerdos",resp:"Acuerdos — Recepción",status:"En integración",last:Date.now(),next:"Integrar y turnar",history:[["Ingreso a inventario","Acuerdos — Recepción",Date.now(),"Se generó código de inventario"]]};
+ data.unshift(e);selected=e.id;save();ev.target.reset();render();});
+$("aiForm").addEventListener("submit",ev=>{ev.preventDefault();const t=$("aiText").value.toLowerCase();let r;
+ if(t.includes("notific")||t.includes("emplaz"))r=["Con actuario","Actuaría","Notificación personal","Verificar domicilio y plazo de notificación"];
+ else if(t.includes("audiencia")||t.includes("testimonial")||t.includes("prueba"))r=["En audiencia","Audiencias","Preparar audiencia / desahogo de prueba","Confirmar sala, partes y expediente completo"];
+ else if(t.includes("sentencia")||t.includes("resolu")||t.includes("proyecto"))r=["Con secretario de proyectos","Secretaría de Proyectos","Estudio y proyecto de resolución","Vigilar tiempo en proyecto"];
+ else if(t.includes("firma"))r=["En firma","Firma","Firmar y publicar en lista","Alerta si pasa de 2 días en firma"];
+ else if(t.includes("lista")||t.includes("public"))r=["Publicado en lista","Lista de Acuerdos","Publicar acuerdo y vigilar plazo","Registrar fecha de publicación"];
+ else r=["Con secretario de acuerdos","Secretaría de Acuerdos","Acordar promoción","Revisar término procesal"];
+ $("aiOut").style.display="block";
+ $("aiOut").textContent=`Propuesta de IA (confirmar antes de guardar):\n• Estado: ${r[0]}\n• Área: ${r[1]}\n• Siguiente paso: ${r[2]}\n• Riesgo a vigilar: ${r[3]}\n\nYa dejé estos valores listos en el formulario de movimiento.`;
+ $("moveStatus").value=r[0];$("moveArea").value=r[1];$("moveNote").value=r[2];$("moveResp").value=r[1]+" — Mesa por asignar";});
+fillSelects();render();
+</script>
+</body>
+</html>
