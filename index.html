@@ -257,7 +257,7 @@ function showProposal(r,source){
  $("moveStatus").value=r[0];$("moveArea").value=r[1];$("moveNote").value=r[2];$("moveResp").value=r[1]+" — Mesa por asignar";
 }
 $("aiForm").addEventListener("submit",async ev=>{ev.preventDefault();const text=$("aiText").value.trim();if(!text)return;
- $("aiOut").style.display="block";$("aiOut").textContent="Analizando con IA…";
+ $("aiOut").style.display="block";$("aiOut").textContent="Analizando con IA gratuita… puede tardar unos segundos.";
  try{
   const resp=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
   if(!resp.ok)throw new Error("IA no disponible");
