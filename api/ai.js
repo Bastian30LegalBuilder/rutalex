@@ -3,7 +3,7 @@
 // Nunca pongas la llave en el código ni en variables públicas.
 const AREAS = ["Secretaría de Acuerdos","Secretaría de Proyectos","Firma","Lista de Acuerdos","Actuaría","Audiencias","Presidencia / Ponencia","Archivo","En búsqueda"];
 const STATUSES = ["En integración","Con secretario de acuerdos","Con secretario de proyectos","En firma","Publicado en lista","Con actuario","En audiencia","En presidencia / ponencia","Prestado","En archivo","En búsqueda"];
-const MODELS = (process.env.OPENROUTER_MODELS || "openrouter/free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free")
+const MODELS = (process.env.OPENROUTER_MODELS || "google/gemma-4-26b-a4b-it:free,liquid/lfm-2.5-2.6b:free,cohere/north-mini-code:free,openrouter/free")
   .split(",").map(s => s.trim()).filter(Boolean);
 
 async function callModel(model, text, key) {
@@ -22,7 +22,7 @@ async function callModel(model, text, key) {
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 300,
+        max_tokens: 700,
         messages: [
           { role: "system", content: `Eres un asistente de Legal Operations en un tribunal mexicano. Analiza la nota de un auto judicial y propone el siguiente movimiento operativo del expediente físico. Responde SOLO con JSON válido, sin markdown, con esta forma exacta: {"estado":"...","area":"...","siguiente":"...","riesgo":"..."}. El campo estado debe ser uno de: ${STATUSES.join(" | ")}. El campo area debe ser una de: ${AREAS.join(" | ")}. siguiente: acción concreta en máximo 8 palabras. riesgo: plazo o riesgo procesal a vigilar en máximo 10 palabras.` },
           { role: "user", content: text }
@@ -32,10 +32,18 @@ async function callModel(model, text, key) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
     const raw = data?.choices?.[0]?.message?.content || "";
+    let parsed = null;
     const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("Sin JSON");
-    const parsed = JSON.parse(match[0]);
-    if (!STATUSES.includes(parsed.estado) || !AREAS.includes(parsed.area)) throw new Error("Valores fuera de catálogo");
+    if (match) { try { parsed = JSON.parse(match[0]); } catch (_) {} }
+    if (!parsed || !STATUSES.includes(parsed.estado) || !AREAS.includes(parsed.area)) {
+      // Respaldo: algunos modelos gratuitos responden con razonamiento o texto libre.
+      const estado = STATUSES.find(x => raw.includes(x));
+      const area = AREAS.find(x => raw.includes(x));
+      if (!estado || !area) throw new Error("Sin JSON válido");
+      const sig = raw.match(/siguiente[^:\n]*:\s*([^\n]+)/i);
+      const rie = raw.match(/riesgo[^:\n]*:\s*([^\n]+)/i);
+      parsed = { estado, area, siguiente: sig ? sig[1].replace(/["}]/g, "").trim() : "Revisar siguiente paso", riesgo: rie ? rie[1].replace(/["}]/g, "").trim() : "Vigilar término procesal" };
+    }
     return { estado: parsed.estado, area: parsed.area, siguiente: String(parsed.siguiente || "").slice(0, 120), riesgo: String(parsed.riesgo || "").slice(0, 140), model };
   } finally {
     clearTimeout(timer);
