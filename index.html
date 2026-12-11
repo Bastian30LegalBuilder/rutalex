@@ -50,6 +50,7 @@ form{display:grid;gap:10px}label{font-size:13px;color:var(--muted);font-weight:7
 footer{color:var(--muted);text-align:center;padding:28px 0 10px}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.logo{font-size:34px}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -71,6 +72,7 @@ footer{color:var(--muted);text-align:center;padding:28px 0 10px}
   <div class="card stat"><b id="stNotif">0</b><span>En notificación</span></div>
 </section>
 
+<section class="card" id="metrics" style="margin-bottom:16px"></section>
 <div class="legend" aria-label="Identificación por color de expediente">
   <span class="typechip"><i class="swatch" style="background:#ffffff"></i>Servicio Civil · blanco</span>
   <span class="typechip"><i class="swatch" style="background:#2f8cff"></i>Administrativo · azul</span>
@@ -205,7 +207,10 @@ function tipoClass(m){return m==="Fiscal"?"tipo-fiscal":m==="Servicio Civil"?"ti
 function tipoColor(m){return m==="Fiscal"?"#2ee6b8":m==="Servicio Civil"?"#ffffff":"#2f8cff"}
 function tipoChip(e){return `<span class="typechip"><i class="swatch" style="background:${tipoColor(e.materia)}"></i>${e.materia}</span>`}
 function fmt(ts){return new Date(ts).toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"numeric"})}
-function qr(seedText){let h=0;for(const c of seedText)h=(h*31+c.charCodeAt(0))>>>0;let s="";for(let i=0;i<49;i++){h=(h*1103515245+12345)>>>0;s+=`<i class="${(h>>8)%2?'':'off'}"></i>`}return `<div class="qr" aria-label="Código QR de demostración">${s}</div>`}
+function qr(seedText){return `<div class="qr" id="qrBox" aria-label="Código QR del expediente"></div>`}
+function drawQr(e){const box=$("qrBox");if(!box)return;const payload=`RUTALEX|${e.id}|${e.num}|${e.materia}|${e.autoridad}|${e.acto}`;
+ if(window.QRCode&&QRCode.toCanvas){const c=document.createElement("canvas");QRCode.toCanvas(c,payload,{width:76,margin:0},err=>{if(!err){box.innerHTML="";box.appendChild(c)}})}
+ else{let h=0;for(const ch of payload)h=(h*31+ch.charCodeAt(0))>>>0;let out="";for(let i=0;i<49;i++){h=(h*1103515245+12345)>>>0;out+=`<i class="${(h>>8)%2?'':'off'}"></i>`}box.innerHTML=out}}
 function fillSelects(){
  $("filter").innerHTML='<option value="">Todos los estados</option>'+STATUSES.map(s=>`<option>${s}</option>`).join("");
  $("moveArea").innerHTML=AREAS.map(s=>`<option>${s}</option>`).join("");
@@ -223,6 +228,10 @@ function render(){
  $("stAlerts").textContent=data.filter(e=>level(e)!=="ok").length;
  $("stFirma").textContent=data.filter(e=>["En firma","Publicado en lista"].includes(e.status)).length;
  $("stNotif").textContent=data.filter(e=>e.status==="Con actuario").length;
+ const avg=data.length?Math.round(data.reduce((a,e)=>a+days(e),0)/data.length*10)/10:0;
+ const vencidos=data.filter(e=>e.status==="Prestado"&&days(e)>=3).length;
+ const porArea={};data.forEach(e=>porArea[e.area]=(porArea[e.area]||0)+1);
+ $("metrics").innerHTML=`<b>Operación en vivo</b> <span class="muted">· Tiempo promedio en estado: <b>${avg} días</b> · Préstamos vencidos: <b>${vencidos}</b> · Carga por área: ${Object.entries(porArea).map(([a,n])=>`${a} (${n})`).join(" · ")}</span>`;
  $("list").innerHTML=filtered.length?filtered.map(e=>`
   <button class="item ${tipoClass(e.materia)} ${e.id===selected?'selected':''}" onclick="selectExp('${e.id}')">
    <div class="itemtop"><span class="num">${e.num}</span><span class="pill"><i class="dot ${level(e)}"></i>${view==="abogado"?PUBLIC[e.status]:e.status}</span></div>
@@ -236,7 +245,7 @@ function render(){
    <div><span>Siguiente paso general</span><b>${PUBLIC_NEXT[e.status]}</b></div><div><span>Código de seguimiento</span><b>${e.id}</b></div></div>
    <h3>Historial público</h3><div class="timeline">${e.history.slice().reverse().map(h=>`<div class="event"><b>${publicEvent(h[0])}</b><div class="muted">${fmt(h[2])}</div></div>`).join("")}</div>`;
  }else{
-  $("detail").innerHTML=`<div class="flex">${qr(e.id)}<div><h2>Expediente ${e.num}</h2><div class="muted">${e.ref} · ${e.tomo}</div><div style="margin:8px 0">${tipoChip(e)}</div><div class="muted">${e.autoridad} · ${e.acto} · ${e.anio}</div><div class="muted">Código de inventario: <b>${e.id}</b> · QR listo para carátula</div></div></div>
+  $("detail").innerHTML=`<div class="flex">${qr(e.id)}<div><h2>Expediente ${e.num}</h2><div class="muted">${e.ref} · ${e.tomo}</div><div style="margin:8px 0">${tipoChip(e)}</div><div class="muted">${e.autoridad} · ${e.acto} · ${e.anio}</div><div class="muted">Código de inventario: <b>${e.id}</b> · QR listo para carátula</div><button class="btn secondary" onclick="printLabel()">Imprimir etiqueta QR</button></div></div>
    <div class="kv"><div><span>Ubicación actual</span><b>${e.area}</b></div><div><span>Responsable</span><b>${e.resp}</b></div>
    <div><span>Estado operativo</span><b>${e.status}</b></div><div><span>Tiempo en estado</span><b>${days(e)} día(s) · desde ${fmt(e.last)}</b></div>
    <div><span>Autoridad demandada</span><b>${e.autoridad}</b></div><div><span>Acto impugnado</span><b>${e.acto}</b></div>
@@ -244,8 +253,10 @@ function render(){
    <div><span>Siguiente paso</span><b>${e.next}</b></div><div><span>Alerta</span><b>${level(e)==="bad"?"Roja: atender hoy":level(e)==="warn"?"Amarilla: revisar":"Verde: en tiempo"}</b></div></div>
    <h3>Historial de custodia</h3><div class="timeline">${e.history.slice().reverse().map(h=>`<div class="event"><b>${h[0]}</b><div class="muted">${h[1]} · ${fmt(h[2])}<br>${h[3]}</div></div>`).join("")}</div>`;
  }
+ if(view==="tribunal")drawQr(e);
  $("lawyerNotice").style.display=view==="abogado"?"block":"none";
  $("stats").style.display=view==="abogado"?"none":"grid";
+ $("metrics").style.display=view==="abogado"?"none":"block";
  $("filter").style.display=view==="abogado"?"none":"block";
  $("reset").style.display=view==="abogado"?"none":"block";
  $("savedViews").style.display=view==="abogado"?"none":"flex";
@@ -255,6 +266,9 @@ function render(){
  $("viewAbogado").classList.toggle("active",view==="abogado");
 }
 function selectExp(id){selected=id;render()}
+function printLabel(){const e=data.find(x=>x.id===selected);const w=window.open("","_blank","width=420,height=560");
+ w.document.write(`<html><head><title>Etiqueta ${e.id}</title><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"><\/script><style>body{font-family:Arial;text-align:center;padding:24px}.bar{height:14px;border-radius:6px;background:${tipoColor(e.materia)};border:1px solid #999}h1{margin:10px 0 4px}canvas{margin:14px auto}</style></head><body><div class="bar"></div><h1>RutaLex ${e.num}</h1><div>${e.materia} · ${e.tomo}</div><div>${e.autoridad} · ${e.acto}</div><div id="q"></div><b>${e.id}</b><div>Escanea para registrar movimiento</div><script>QRCode.toCanvas(document.createElement("canvas"),"RUTALEX|${e.id}|${e.num}|${e.materia}",{width:220},function(err,c){document.getElementById("q").appendChild(c);setTimeout(function(){window.print()},300)})<\/script></body></html>`);
+ w.document.close()}
 $("search").addEventListener("input",render);$("filter").addEventListener("change",render);$("filterTipo").addEventListener("change",render);
 ["filterAnio","filterAutoridad","filterActo"].forEach(id=>$(id).addEventListener("change",render));
 document.querySelectorAll("#savedViews button").forEach(b=>b.onclick=()=>{savedView=b.dataset.view;document.querySelectorAll("#savedViews button").forEach(x=>x.classList.toggle("active",x===b));render()});
